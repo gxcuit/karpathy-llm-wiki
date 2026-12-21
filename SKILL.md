@@ -10,7 +10,7 @@ Run only when the user explicitly invokes this skill (e.g. `/skill:karpathy-llm-
 
 ## Choose the operation
 
-- **Compile** — the user asks to organize material already in `raw/`. Read the specified files in place, then go straight to Triage and Compile. Skip Ingest entirely, even if the note includes a URL. Never refetch, copy, rename, or normalize an existing raw file. Accept user-saved Markdown without template metadata; use Unknown for missing attribution or dates. If the requested file is missing or ambiguous, ask instead of fetching a replacement.
+- **Compile** — the user asks to organize material already in `raw/`. Read the specified files in place, then follow the shared workflow starting at Triage. Skip Ingest entirely, even if the note includes a URL. Never refetch, copy, rename, or normalize an existing raw file. Accept user-saved Markdown without template metadata; use Unknown for missing attribution or dates. If the requested file is missing or ambiguous, ask instead of fetching a replacement.
 - **Ingest** — the user asks to add a new external source. Fetch it once, then use the shared compilation workflow.
 - **Query / Lint** — answer or check the wiki without ingesting or compiling sources. Merely saving a file in `raw/` does not request compilation.
 
@@ -20,11 +20,13 @@ Core ideas from Karpathy:
 
 ## Architecture
 
-Three layers, all under the user's project root:
+Under the user's project root:
+
+**notes/** — Optional personal notes written by the user. Treat them as read-only unless the user explicitly asks to change them. Do not create, edit, rename, move, or delete notes as part of wiki maintenance. Approval of a wiki page plan does not authorize changes to `notes/`.
 
 **raw/** — Immutable source material. You read, never modify. Organized by topic subdirectories (e.g., `raw/machine-learning/`).
 
-**wiki/** — Compiled knowledge articles. You have full ownership. Organized by topic subdirectories, one level only: `wiki/<topic>/<article>.md`. Contains two special files:
+**wiki/** — Compiled knowledge articles. Confirm the page plan before creating or updating articles. Organized by topic subdirectories, one level only: `wiki/<topic>/<article>.md`. Contains two special files:
 - `wiki/index.md` — Global index. One row per article, grouped by topic, with link + summary + Updated date.
 - `wiki/log.md` — Append-only operation log.
 
@@ -34,7 +36,7 @@ Templates live in `references/` relative to this file. Read them when you need t
 
 ### Initialization
 
-Initialize only for Ingest or Compile, after confirming the input. Check whether `raw/` and `wiki/` exist. Create only what is missing; never overwrite existing files:
+Initialize only for Ingest or Compile, after confirming the input. Check what exists first. Prepare `raw/` as needed for Fetch, but defer `wiki/` initialization until the page plan is confirmed. Create only what is missing; never overwrite existing files:
 
 - `raw/` directory (with `.gitkeep`)
 - `wiki/` directory (with `.gitkeep`)
@@ -79,26 +81,42 @@ Only for new sources. After Fetch, continue to Triage with the operation label `
 
    See `references/raw-template.md` for the exact format.
 
+## Confirm the page plan
+
+Whenever an operation would create or update wiki pages, **ask the user to confirm the page count and topics before writing anything under `wiki/`**. Ask every time, even for a single existing page. Read-only queries and operations that touch only the index or log need no page plan.
+
+1. Review the inputs and affected articles. Give each page one focused subject. If adding the material would bury independent topics in a long page, propose a split and explain why. Keep closely related details as sections; don't create a page per keyword.
+2. State the total number of distinct pages affected by this request, excluding the index and log. List each page once with **New** or **Update**, its title, and a sentence describing what it will cover. Include cascade updates.
+3. Ask whether to proceed or change the count or topics. **Stop and wait for explicit confirmation.** If the plan changes, present the revised list and get confirmation again before proceeding. Only write within the approved scope.
+
+Example:
+
+> I propose 2 pages (1 new, 1 update):
+> 1. **Update — Attention:** Explain how queries, keys and values determine attention weights.
+> 2. **New — KV caching:** Cover reuse during decoding and the memory trade-off.
+>
+> Does this split work, or would you change the page count or topics?
+
 ## Shared workflow: Ingest and Compile
 
-Process multiple files sequentially. Use the label `compile` for existing raw files and `ingest` for newly fetched ones.
+Triage all inputs, confirm one combined page plan, then compile the sources sequentially. Use the label `compile` for existing raw files and `ingest` for newly fetched ones.
 
 ### Triage
 
-Search wiki/ for the raw path, title, key entities and synonyms before editing. State the disposition:
+Search the full wiki for the raw path, title, key entities, synonyms and affected claims. Identify cascade updates and conflicts for the page plan. State each source's disposition:
 
-- **New** — create one primary article.
-- **Update** — revise an existing primary article.
+- **New** — propose new articles for subjects not yet covered.
+- **Update** — propose revisions to existing articles.
 - **Disputed** — contradicts existing content; may combine with New or Update (see Compile for conflict annotation).
-- **No material** — adds no knowledge beyond what the wiki already holds. Keep the raw file, log it (see Record changes), and stop. Do not force an article out of a thin source.
+- **No material** — adds no knowledge beyond what the wiki already holds. Keep the raw file and log it at Record changes. Skip compilation for this source.
 
 New, Update, and Disputed may be combined. No material is exclusive.
 
 ### Compile (wiki/)
 
-Keep one raw source together on **one primary wiki page** by default. Reuse the page already covering the source or its central thesis, adding the Raw reference only once. Otherwise create one article named for the main subject in the most relevant topic directory. Several sources may support the same page.
+Follow the confirmed page plan. Reuse articles that already cover a subject. One source may support several pages, and several sources may support one page. List each supporting source once in each relevant article's Raw field.
 
-Use sections for subtopics. Link existing concept pages inline or in See Also; record secondary concepts in the `Keywords` field, using plain text when no page exists. Do not create stub pages or split the source by keyword. Split only at the user's request or when independent subjects genuinely need separate treatment; explain why.
+Link existing concept pages inline or in See Also; record secondary concepts in the `Keywords` field, using plain text when no page exists. Do not create stub pages.
 
 In all cases, check for factual conflicts: if the new source contradicts existing content, mark the contested claims with a **Status: Disputed** block (see `references/article-template.md`). When the conflicting content lives in separate articles, mark both and cross-link them.
 
@@ -111,7 +129,7 @@ See `references/article-template.md` for article format. Key points:
 
 ### Cascade Updates
 
-Update other existing pages only for material changes to their claims, not for passing mentions or shared keywords. Include the Raw link for any new supporting evidence. Do not rely on the index alone: search the full wiki for the source's key entities, aliases, and the claims it touches, then update every non-archive article whose content is materially affected. Each updated file gets its Updated date refreshed.
+Update other existing pages only for material changes to their claims, not for passing mentions or shared keywords. Include the Raw link for any new supporting evidence. If you discover an affected page outside the confirmed plan, pause and confirm the revised plan before editing it. Each updated file gets its Updated date refreshed.
 
 When the new source supersedes or contradicts an existing claim, keep the old claim for the record but mark it with a Status block (see `references/article-template.md`): **Outdated** when something newer replaces it, **Disputed** when sources disagree. Never silently rewrite history.
 
@@ -130,7 +148,7 @@ Append to `wiki/log.md`:
 - Updated: [[wiki/topic/other|Updated article title]]
 ```
 
-Omit `- Updated:` lines when no cascade updates occur. For No material, log and stop. Use the same vault-relative path as in the Raw field:
+For multiple primary articles, repeat the entry for each. Omit `- Updated:` lines when no cascade updates occur. For a No material source, append only this entry. Use the same vault-relative path as in the Raw field:
 
 ```
 ## [YYYY-MM-DD] <ingest or compile> | no material: [[raw/topic/file]]
@@ -167,14 +185,14 @@ Search the wiki and answer questions. Examples after manual invocation:
 
 When the user explicitly asks to archive or save the answer to the wiki:
 
-1. Write the answer as a new wiki page. See `references/archive-template.md`. Keep the same vault-relative Wikilinks.
+1. Confirm the page plan, then write each approved topic as a new archive page. See `references/archive-template.md`. Keep the same vault-relative Wikilinks.
    - Sources: Wikilinks to the wiki articles cited in the answer.
    - No Raw field (content does not come from raw/).
    - File name reflects the query topic, e.g., `transformer-architectures-overview.md`.
    - Place in the most relevant topic directory.
-2. Always create a new page. Never merge into existing articles (archive content is a synthesized answer, not raw material).
-3. Update `wiki/index.md`. Prefix the Summary with `[Archived]`.
-4. Append to `wiki/log.md`:
+2. Never merge into existing articles (archive content is a synthesized answer, not raw material).
+3. Update `wiki/index.md` for each page. Prefix the Summary with `[Archived]`.
+4. Append one entry per page to `wiki/log.md`:
    ```
    ## [YYYY-MM-DD] query | Archived: [[wiki/topic/archive|Page title]]
    ```
@@ -187,7 +205,7 @@ Quality checks on the wiki. Three categories with different authority levels.
 
 ### Safe Fixes (auto-fix)
 
-Fix these automatically:
+Identify safe fixes first. If any would edit articles, confirm the page plan before applying the fixes. Index-only fixes can proceed automatically:
 
 **Index consistency** — compare `wiki/index.md` against actual wiki/ files (excluding index.md and log.md):
 - File exists but missing from index → add entry with `(no summary)` placeholder. For Updated, use the article's metadata Updated date if present (for archive pages, the Archived date); otherwise fall back to file's last modified date.

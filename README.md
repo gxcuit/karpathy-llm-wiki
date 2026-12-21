@@ -22,7 +22,7 @@ This skill gives you four operations:
 
 | Operation | What it does | Output |
 |-----------|--------------|--------|
-| **Compile** | Reads existing `raw/` notes in place without fetching | One primary page per source by default, with concept links and keywords |
+| **Compile** | Reads existing `raw/` notes in place without fetching | New or updated pages organized by topic |
 | **Ingest** | Collects a source into `raw/`, triages it, then creates or updates wiki articles — or just logs it when nothing is new | New or updated wiki pages |
 | **Query** | Searches the wiki and answers with citations | Grounded answers linking to markdown pages |
 | **Lint** | Checks index integrity, links, and wiki health | Auto-fixes plus reported issues |
@@ -78,7 +78,7 @@ Give the skill a URL, a file, or pasted text:
 
 > "/skill:karpathy-llm-wiki Ingest this article: https://example.com/attention-is-all-you-need"
 
-The skill stores the source in `raw/`, then compiles or updates the right knowledge pages in `wiki/`.
+For Ingest, the skill saves the source in `raw/` first. For both Compile and Ingest, it proposes how many pages to create or update and lists each page’s title and scope. You can split, merge, or rename topics before confirming. The skill waits for your approval before writing to `wiki/`, even when only one page changes.
 
 ### 2. Ask your wiki a question
 
@@ -98,6 +98,7 @@ The core idea from Karpathy: the LLM maintains the wiki while the human focuses 
 
 ```text
 your-project/
+├── notes/          ← Your personal notes (optional, read-only by default)
 ├── raw/            ← Immutable source material
 │   └── topic/
 │       └── 2026-04-03-source-article.md
@@ -107,6 +108,8 @@ your-project/
 │   ├── index.md    ← Global table of contents
 │   └── log.md      ← Append-only operation log
 ```
+
+The skill leaves `notes/` untouched unless you explicitly ask it to change your notes. Approving a wiki update does not grant permission to edit them.
 
 Each new source can update multiple pages, strengthen cross-references, and record contradictions. That is what makes the wiki compound over time.
 
