@@ -2,14 +2,14 @@
 
 **A reusable skill for building Karpathy-style LLM wikis with Claude Code, Cursor, Codex, and other Agent Skills tools.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![GitHub stars](https://img.shields.io/github/stars/Astro-Han/karpathy-llm-wiki?style=social)](https://github.com/Astro-Han/karpathy-llm-wiki)
-[![GitHub forks](https://img.shields.io/github/forks/Astro-Han/karpathy-llm-wiki?style=social)](https://github.com/Astro-Han/karpathy-llm-wiki)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/gxcuit/karpathy-llm-wiki/blob/main/LICENSE)
+[![GitHub stars](https://img.shields.io/github/stars/gxcuit/karpathy-llm-wiki?style=social)](https://github.com/gxcuit/karpathy-llm-wiki)
+[![GitHub forks](https://img.shields.io/github/forks/gxcuit/karpathy-llm-wiki?style=social)](https://github.com/gxcuit/karpathy-llm-wiki)
 [![Agent Skills](https://img.shields.io/badge/Agent_Skills-compatible-blue)](https://agentskills.io)
-[![Install](https://img.shields.io/badge/Install-npx_add--skill-green)](https://github.com/Astro-Han/karpathy-llm-wiki#install)
+[![npm](https://img.shields.io/npm/v/@gxcuit/karpathy-llm-wiki)](https://www.npmjs.com/package/@gxcuit/karpathy-llm-wiki)
 
 <p align="center">
-  <img src="assets/karpathy-tweet.png" alt="Karpathy's tweet about LLM Wiki" width="560">
+  <img src="https://raw.githubusercontent.com/gxcuit/karpathy-llm-wiki/main/assets/karpathy-tweet.png" alt="Karpathy's tweet about LLM Wiki" width="560">
 </p>
 
 `karpathy-llm-wiki` packages [Karpathy's LLM Wiki idea](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) into one installable [Agent Skills](https://agentskills.io) skill. Your coding agent ingests sources into `raw/`, compiles durable knowledge pages into `wiki/`, answers questions with citations, and lints the wiki for consistency.
@@ -18,15 +18,16 @@
 
 An **LLM wiki** is a knowledge system where the LLM maintains structured wiki pages instead of re-searching raw documents on every question. New sources are compiled into durable markdown pages, cross-references are updated over time, and answers cite the wiki pages that already contain the synthesized knowledge.
 
-This skill gives you three operations:
+This skill gives you four operations:
 
 | Operation | What it does | Output |
 |-----------|--------------|--------|
+| **Compile** | Reads existing `raw/` notes in place without fetching | One primary page per source by default, with concept links and keywords |
 | **Ingest** | Collects a source into `raw/`, triages it, then creates or updates wiki articles — or just logs it when nothing is new | New or updated wiki pages |
 | **Query** | Searches the wiki and answers with citations | Grounded answers linking to markdown pages |
 | **Lint** | Checks index integrity, links, and wiki health | Auto-fixes plus reported issues |
 
-See [SKILL.md](SKILL.md) for the full skill specification.
+See [SKILL.md](https://github.com/gxcuit/karpathy-llm-wiki/blob/main/SKILL.md) for the full skill specification.
 
 ## LLM Wiki vs RAG
 
@@ -45,35 +46,49 @@ Based on a production knowledge base maintained daily since April 2026:
 - **99** source materials ingested
 - **87** operation log entries in the last 7 days
 
-See [examples/](examples/) for sample wiki pages, source files, and operation logs.
+See [examples/](https://github.com/gxcuit/karpathy-llm-wiki/tree/main/examples/) for sample wiki pages, source files, and operation logs.
 
 ## Install
 
+Run from the project root with Node.js 18+:
+
 ```bash
-npx add-skill Astro-Han/karpathy-llm-wiki
+npx @gxcuit/karpathy-llm-wiki@latest
 ```
 
-Works with any tool that supports the [Agent Skills](https://agentskills.io) standard.
+This installs the skill in `.agents/skills/karpathy-llm-wiki/` without modifying project dependencies. For other locations, choose a tool below. To update, move the old skill directory aside and rerun the command. The installer won't overwrite existing files. The evidence checker requires Python 3.10+.
+
+Pi users can also manage the skill as a Pi package instead of using npx:
+
+```bash
+pi install npm:@gxcuit/karpathy-llm-wiki
+```
 
 ## Quick Start
 
-### 1. Ingest your first source
+Invoke the skill manually for each task. Examples use Pi; in Claude Code use `/karpathy-llm-wiki`. Open the project root as your Obsidian vault so links like `[[wiki/ml/attention|Attention]]` resolve.
+
+### 1. Compile an existing note or ingest a new source
+
+> "/skill:karpathy-llm-wiki Compile raw/ml/attention.md"
+
+This reads your note in place. For a new source instead:
 
 Give the skill a URL, a file, or pasted text:
 
-> "Ingest this article: https://example.com/attention-is-all-you-need"
+> "/skill:karpathy-llm-wiki Ingest this article: https://example.com/attention-is-all-you-need"
 
 The skill stores the source in `raw/`, then compiles or updates the right knowledge pages in `wiki/`.
 
 ### 2. Ask your wiki a question
 
-> "What do I know about attention mechanisms?"
+> "/skill:karpathy-llm-wiki What do I know about attention mechanisms?"
 
 The skill searches the wiki and answers with citations linking back to your markdown pages.
 
 ### 3. Keep the wiki healthy
 
-> "Lint my wiki"
+> "/skill:karpathy-llm-wiki Lint my wiki"
 
 Checks for broken links, missing index entries, stale cross-references, and related issues.
 
@@ -101,10 +116,11 @@ This skill follows the [agentskills.io](https://agentskills.io) open standard:
 
 | Tool | Install method |
 |------|----------------|
-| Claude Code | `npx add-skill Astro-Han/karpathy-llm-wiki` |
-| Cursor | `npx add-skill Astro-Han/karpathy-llm-wiki` |
-| Codex CLI | Copy to `.agents/skills/karpathy-llm-wiki/` |
-| OpenCode | `npx add-skill Astro-Han/karpathy-llm-wiki` |
+| Pi | `npx @gxcuit/karpathy-llm-wiki@latest pi` |
+| Claude Code | `npx @gxcuit/karpathy-llm-wiki@latest claude` |
+| Cursor | `npx @gxcuit/karpathy-llm-wiki@latest cursor` |
+| Codex CLI | `npx @gxcuit/karpathy-llm-wiki@latest agents` |
+| OpenCode | `npx @gxcuit/karpathy-llm-wiki@latest opencode` |
 | Other tools | Copy `SKILL.md`, `references/`, and `scripts/` into the tool's skill directory |
 
 ## FAQ
@@ -145,4 +161,4 @@ See also: [lucasastorian/llmwiki](https://github.com/lucasastorian/llmwiki), [at
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/gxcuit/karpathy-llm-wiki/blob/main/LICENSE)

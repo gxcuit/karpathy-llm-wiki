@@ -6,8 +6,8 @@
 
 | Article | Summary | Updated |
 |---------|---------|---------|
-| [{Article Title}]({topic-name}/{article}.md) | {One-line summary} | {YYYY-MM-DD} |
-| [{Archived Article}]({topic-name}/{archived}.md) | [Archived] {One-line summary} | {YYYY-MM-DD} |
+| [[wiki/{topic-name}/{article}\|{Article Title}]] | {One-line summary} | {YYYY-MM-DD} |
+| [[wiki/{topic-name}/{archived}\|{Archived Article}]] | [Archived] {One-line summary} | {YYYY-MM-DD} |
 
 ## {another-topic}
 
@@ -15,4 +15,4 @@
 
 | Article | Summary | Updated |
 |---------|---------|---------|
-| [{Article Title}]({another-topic}/{article}.md) | {One-line summary} | {YYYY-MM-DD} |
+| [[wiki/{another-topic}/{article}\|{Article Title}]] | {One-line summary} | {YYYY-MM-DD} |

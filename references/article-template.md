@@ -1,7 +1,8 @@
 # {Title}
 
 > Sources: {Author1, YYYY-MM-DD; Author2, YYYY-MM-DD}
-> Raw: [{source1}](../../raw/{topic1}/{filename1}.md); [{source2}](../../raw/{topic2}/{filename2}.md)
+> Raw: [[raw/{topic1}/{filename1}|{source1}]]; [[raw/{topic2}/{filename2}|{source2}]]
+> Keywords: [[wiki/{topic}/{concept}|{Existing concept}]]; {Other keyword}
 > Updated: {YYYY-MM-DD — when the article's knowledge content last changed. Set to the creation date initially; refresh only on content changes, not typo or formatting fixes.}
 
 ## Overview
@@ -24,6 +25,5 @@
 
 ## See Also
 
-{Cross-references to related wiki articles. Maintained during lint. Use relative links:
-- Same topic: [Other Article](other-article.md)
-- Different topic: [Other Article](../other-topic/other-article.md)}
+- [[wiki/{topic}/other-article|Other Article]]
+- [[wiki/{other-topic}/related-article|Related Article]]

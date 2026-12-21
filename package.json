@@ -1,0 +1,45 @@
+{
+  "name": "@gxcuit/karpathy-llm-wiki",
+  "version": "0.1.0",
+  "description": "A manually invoked Agent Skill for compiling raw notes into an Obsidian LLM wiki.",
+  "license": "MIT",
+  "author": "gxcuit",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gxcuit/karpathy-llm-wiki.git"
+  },
+  "homepage": "https://github.com/gxcuit/karpathy-llm-wiki#readme",
+  "bugs": {
+    "url": "https://github.com/gxcuit/karpathy-llm-wiki/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "agent-skills",
+    "obsidian",
+    "llm-wiki"
+  ],
+  "bin": {
+    "karpathy-llm-wiki": "bin/install.cjs"
+  },
+  "pi": {
+    "skills": [
+      "./SKILL.md"
+    ]
+  },
+  "files": [
+    "bin/install.cjs",
+    "SKILL.md",
+    "references/*.md",
+    "scripts/check_evidence.py"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "python3 -m unittest discover -s tests"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

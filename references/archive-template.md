@@ -1,7 +1,6 @@
 # {Title}
 
-> Sources: [{Cited Article 1}](article1.md); [{Cited Article 2}](../other-topic/article2.md)
-{Paths must be relative to this file: same-topic = filename only, cross-topic = ../other-topic/filename.md}
+> Sources: [[wiki/{topic}/article1|{Cited Article 1}]]; [[wiki/{other-topic}/article2|{Cited Article 2}]]
 > Archived: {YYYY-MM-DD}
 
 ## Overview
@@ -16,6 +15,5 @@
 
 ## See Also
 
-{Cross-references to related wiki articles. Use relative links:
-- Same topic: [Other Article](other-article.md)
-- Different topic: [Other Article](../other-topic/other-article.md)}
+- [[wiki/{topic}/other-article|Other Article]]
+- [[wiki/{other-topic}/related-article|Related Article]]

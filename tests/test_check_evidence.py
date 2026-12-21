@@ -214,6 +214,33 @@ class WikiTestCase(unittest.TestCase):
         self.tmp.cleanup()
 
 
+class ObsidianTest(WikiTestCase):
+    def test_vault_links_and_manual_raw_without_metadata(self):
+        make_wiki(self.root)
+        (self.root / "raw/misc/My notes.md").write_text("Measured 42K users.")
+        (self.root / "wiki/ai-research/ghostty.md").write_text(
+            "# Test\n\n> Raw: [[raw/misc/My notes#^result|Notes]]; "
+            "[[raw/ai-research/2026-04-17-ghostty.md]]\n"
+            "> Keywords: [[wiki/tools/2025|Tools]]; 2024\n\n"
+            "Measured 42K users. [[raw/ai-research/2026-04-17-ghostty#Results|Source]]\n"
+        )
+        result = run_checker(self.root)
+        self.assertIn("0 fidelity suspect(s), 0 evidence error(s), 1 unreferenced", result.stdout)
+        self.assertIn("raw/misc/notes.md", result.stdout)
+
+    def test_compile_no_material_with_spaces(self):
+        make_wiki(self.root, "## [2026-04-01] compile | no material: [[raw/misc/My notes]]\n")
+        (self.root / "raw/misc/notes.md").rename(self.root / "raw/misc/My notes.md")
+        self.assertIn("0 unreferenced raw file(s)", run_checker(self.root).stdout)
+
+    def test_wikilink_cannot_escape_raw(self):
+        make_wiki(self.root)
+        (self.root / "wiki/ai-research/test.md").write_text(
+            "# Test\n\n> Raw: [[raw/../wiki/index|Index]]\n"
+        )
+        self.assertIn("Raw link escapes raw/", run_checker(self.root).stdout)
+
+
 class FidelityCheckTest(WikiTestCase):
     def setUp(self):
         super().setUp()

@@ -1,11 +1,18 @@
 ---
 name: karpathy-llm-wiki
-description: "Use when building or maintaining a personal LLM-powered knowledge base. Triggers: ingesting sources into a wiki, querying wiki knowledge, linting wiki quality, 'add to wiki', 'what do I know about', or any mention of 'LLM wiki' or 'Karpathy wiki'."
+description: "Manual invocation only. Maintain an Obsidian LLM wiki: ingest new sources, compile existing raw notes, query or lint. Never select automatically based on topic, wording, or file changes."
+disable-model-invocation: true
 ---
 
 # Karpathy LLM Wiki
 
-Build and maintain a personal knowledge base using LLMs. You manage two directories: `raw/` (immutable source material) and `wiki/` (compiled knowledge articles). Sources go into raw/, you compile them into wiki articles, and the wiki compounds over time.
+Run only when the user explicitly invokes this skill (e.g. `/skill:karpathy-llm-wiki` in Pi or `/karpathy-llm-wiki` in Claude Code). A mention of the wiki, a URL, or a new file is not an invocation. If invoked without a task, ask what to do.
+
+## Choose the operation
+
+- **Compile** — the user asks to organize material already in `raw/`. Read the specified files in place, then go straight to Triage and Compile. Skip Ingest entirely, even if the note includes a URL. Never refetch, copy, rename, or normalize an existing raw file. Accept user-saved Markdown without template metadata; use Unknown for missing attribution or dates. If the requested file is missing or ambiguous, ask instead of fetching a replacement.
+- **Ingest** — the user asks to add a new external source. Fetch it once, then use the shared compilation workflow.
+- **Query / Lint** — answer or check the wiki without ingesting or compiling sources. Merely saving a file in `raw/` does not request compilation.
 
 Core ideas from Karpathy:
 - "The LLM writes and maintains the wiki; the human reads and asks questions."
@@ -27,14 +34,25 @@ Templates live in `references/` relative to this file. Read them when you need t
 
 ### Initialization
 
-Triggers only on the first Ingest. Check whether `raw/` and `wiki/` exist. Create only what is missing; never overwrite existing files:
+Initialize only for Ingest or Compile, after confirming the input. Check whether `raw/` and `wiki/` exist. Create only what is missing; never overwrite existing files:
 
 - `raw/` directory (with `.gitkeep`)
 - `wiki/` directory (with `.gitkeep`)
 - `wiki/index.md` — heading `# Knowledge Base Index`, empty body
 - `wiki/log.md` — heading `# Wiki Log`, empty body
 
-If Query or Lint cannot find the wiki structure, tell the user: "Run an ingest first to initialize the wiki." Do not auto-create.
+If Query or Lint cannot find the wiki structure, tell the user: "Compile an existing raw note or ingest a new source first." Do not auto-create.
+
+## Obsidian links and citations
+
+Open the project root containing both `raw/` and `wiki/` as the Obsidian vault. Obsidian supports both Markdown links and Wikilinks; use **Wikilinks** for new internal references in articles, metadata, archives, the index, logs and query citations. Use vault-relative paths without a leading slash or the final `.md` to distinguish similarly named notes.
+
+- Note: `[[wiki/ml/attention]]`; display text: `[[wiki/ml/attention|Attention]]`.
+- Heading: `[[wiki/ml/attention#Overview|Summary]]`; existing block: `[[raw/ml/paper#^result-1|Evidence]]`. Verify the target; never add block IDs to immutable sources.
+- Cite a claim next to the relevant text, e.g. `[[raw/ml/paper#Results|Original results]]`. For a direct quotation, use a `> ` blockquote and put the citation on a separate line outside the quote. Embed only when showing the actual excerpt: `![[raw/ml/paper#^result-1]]`.
+- In a Markdown table, escape the alias separator: `[[wiki/ml/attention\|Attention]]`. External URLs remain `[label](https://example.org)`.
+
+Obsidian Help: [Internal links](https://obsidian.md/help/links), [Embed files](https://obsidian.md/help/embeds), [Tables](https://obsidian.md/help/advanced-syntax).
 
 ## The Grounding Invariant
 
@@ -44,7 +62,7 @@ Every load-bearing fact in wiki/ — numbers, dates, direct quotes — exists ve
 
 ## Ingest
 
-Fetch a source into raw/, then compile it into wiki/ — unless the source adds nothing new. Always fetch; whether to compile depends on the triage below.
+Only for new sources. After Fetch, continue to Triage with the operation label `ingest`.
 
 ### Fetch (raw/)
 
@@ -61,63 +79,65 @@ Fetch a source into raw/, then compile it into wiki/ — unless the source adds 
 
    See `references/raw-template.md` for the exact format.
 
+## Shared workflow: Ingest and Compile
+
+Process multiple files sequentially. Use the label `compile` for existing raw files and `ingest` for newly fetched ones.
+
 ### Triage
 
-After saving the raw file and before editing wiki/, search wiki/ with the source's key entities and synonyms, then state the disposition:
+Search wiki/ for the raw path, title, key entities and synonyms before editing. State the disposition:
 
-- **New** — creates one or more new articles.
-- **Update** — merges into existing article(s).
+- **New** — create one primary article.
+- **Update** — revise an existing primary article.
 - **Disputed** — contradicts existing content; may combine with New or Update (see Compile for conflict annotation).
-- **No material** — adds no knowledge beyond what the wiki already holds. Keep the raw file, log it (see Post-Ingest), and stop. Do not force an article out of a thin source.
+- **No material** — adds no knowledge beyond what the wiki already holds. Keep the raw file, log it (see Record changes), and stop. Do not force an article out of a thin source.
 
 New, Update, and Disputed may be combined. No material is exclusive.
 
 ### Compile (wiki/)
 
-Determine where the new content belongs:
+Keep one raw source together on **one primary wiki page** by default. Reuse the page already covering the source or its central thesis, adding the Raw reference only once. Otherwise create one article named for the main subject in the most relevant topic directory. Several sources may support the same page.
 
-- **Same core thesis as existing article** → Merge into that article. Add the new source to Sources/Raw. Update affected sections.
-- **New concept** → Create a new article in the most relevant topic directory. Name the file after the concept, not the raw file.
-- **Spans multiple topics** → Place in the most relevant directory. Add See Also cross-references to related articles elsewhere.
+Use sections for subtopics. Link existing concept pages inline or in See Also; record secondary concepts in the `Keywords` field, using plain text when no page exists. Do not create stub pages or split the source by keyword. Split only at the user's request or when independent subjects genuinely need separate treatment; explain why.
 
-These are not mutually exclusive. A single source may warrant merging into one article while also creating a separate article for a distinct concept it introduces. In all cases, check for factual conflicts: if the new source contradicts existing content, mark the contested claims with a **Status: Disputed** block (see `references/article-template.md`). When the conflicting content lives in separate articles, mark both and cross-link them.
+In all cases, check for factual conflicts: if the new source contradicts existing content, mark the contested claims with a **Status: Disputed** block (see `references/article-template.md`). When the conflicting content lives in separate articles, mark both and cross-link them.
 
 **Source fidelity.** Every number, date, and direct quote must be located in the raw file (grep or read) *before* it is written; write the value exactly as found — if the source says 42K, write 42K, not 42,000. Derived values (sums, deltas, counts you computed) must show their components so each component is findable in raw. If you cannot locate a value, do not write its exact form; drop it or state it without precision.
 
 See `references/article-template.md` for article format. Key points:
 - Sources field: author, organization, or publication name + date, semicolon-separated.
-- Raw field: markdown links to raw/ files, semicolon-separated.
-- Relative paths from `wiki/<topic>/` use `../../raw/<topic>/<file>.md` (two levels up to project root).
+- Raw field: semicolon-separated vault links, e.g. `[[raw/ml/paper|Paper]]`.
+- Keywords field: e.g. `> Keywords: [[wiki/ml/attention|Attention]]; KV cache; decoding`.
 
 ### Cascade Updates
 
-After the primary article, check for ripple effects. Do not rely on the index alone: search the full wiki for the source's key entities, aliases, and the claims it touches, then update every non-archive article whose content is materially affected. Each updated file gets its Updated date refreshed.
+Update other existing pages only for material changes to their claims, not for passing mentions or shared keywords. Include the Raw link for any new supporting evidence. Do not rely on the index alone: search the full wiki for the source's key entities, aliases, and the claims it touches, then update every non-archive article whose content is materially affected. Each updated file gets its Updated date refreshed.
 
 When the new source supersedes or contradicts an existing claim, keep the old claim for the record but mark it with a Status block (see `references/article-template.md`): **Outdated** when something newer replaces it, **Disputed** when sources disagree. Never silently rewrite history.
 
 Archive pages are never cascade-updated (they are point-in-time snapshots).
 
-### Post-Ingest
+### Record changes
 
 Update `wiki/index.md`: add or update entries for every touched article. When adding a new topic section, include a one-line description. The Updated date reflects when the article's knowledge content last changed, not the file system timestamp. See `references/index-template.md` for format.
 
 Append to `wiki/log.md`:
 
 ```
-## [YYYY-MM-DD] ingest | <primary article title>
+## [YYYY-MM-DD] <ingest or compile> | [[wiki/topic/article|Primary article title]]
 - Disposition: <New; Update; Disputed>
-- Raw: <raw file path>
-- Updated: <cascade-updated article title>
+- Raw: [[raw/topic/file|Source title]]
+- Updated: [[wiki/topic/other|Updated article title]]
 ```
 
-Omit `- Updated:` lines when no cascade updates occur. For No material, log and stop. Use a project-root-relative raw path (for example, `raw/topic/file.md`):
+Omit `- Updated:` lines when no cascade updates occur. For No material, log and stop. Use the same vault-relative path as in the Raw field:
 
 ```
-## [YYYY-MM-DD] ingest | no material: <project-root-relative raw file path>
+## [YYYY-MM-DD] <ingest or compile> | no material: [[raw/topic/file]]
 - Disposition: No material
 ```
 
-The exact no-material heading is the machine-readable inventory key; the Disposition line remains required for a complete human-readable log entry.
+Use the actual operation name and an unaliased raw Wikilink. The exact no-material heading is the machine-readable inventory key; the Disposition line remains required for a complete human-readable log entry.
 
 ### Research (multi-source ingest)
 
@@ -131,7 +151,7 @@ Use only when the user explicitly asks to research a topic or gather sources int
 
 ## Query
 
-Search the wiki and answer questions. Examples of triggers:
+Search the wiki and answer questions. Examples after manual invocation:
 - "What do I know about X?"
 - "Summarize everything related to Y"
 - "Compare A and B based on my wiki"
@@ -140,15 +160,15 @@ Search the wiki and answer questions. Examples of triggers:
 
 1. Read `wiki/index.md` to locate candidate articles, then full-text search wiki/ with the topic's key terms *and their synonyms*. Never claim the wiki has no relevant content until both the index and the full-text search come back empty — and say that you searched.
 2. Read the articles you found and synthesize an answer.
-3. Prefer wiki content over your own training knowledge. Cite sources with markdown links: `[Article Title](wiki/topic/article.md)` (project-root-relative paths for in-conversation citations; within wiki/ files, use paths relative to the current file).
+3. Prefer wiki content over your own training knowledge. Cite sources using `[[wiki/topic/article#Heading|Article Title]]` or a page link when no specific section applies.
 4. Output the answer in the conversation. Do not write files unless asked.
 
 ### Archiving
 
 When the user explicitly asks to archive or save the answer to the wiki:
 
-1. Write the answer as a new wiki page. See `references/archive-template.md`. When converting conversation citations to the archive page, rewrite project-root-relative paths (e.g., `wiki/topic/article.md`) to file-relative paths (e.g., `../topic/article.md` or `article.md` for same-directory).
-   - Sources: markdown links to the wiki articles cited in the answer.
+1. Write the answer as a new wiki page. See `references/archive-template.md`. Keep the same vault-relative Wikilinks.
+   - Sources: Wikilinks to the wiki articles cited in the answer.
    - No Raw field (content does not come from raw/).
    - File name reflects the query topic, e.g., `transformer-architectures-overview.md`.
    - Place in the most relevant topic directory.
@@ -156,7 +176,7 @@ When the user explicitly asks to archive or save the answer to the wiki:
 3. Update `wiki/index.md`. Prefix the Summary with `[Archived]`.
 4. Append to `wiki/log.md`:
    ```
-   ## [YYYY-MM-DD] query | Archived: <page title>
+   ## [YYYY-MM-DD] query | Archived: [[wiki/topic/archive|Page title]]
    ```
 
 ---
@@ -174,12 +194,12 @@ Fix these automatically:
 - Index entry points to nonexistent file → mark as `[MISSING]` in the index. Do not delete the entry; let the user decide.
 - Index entry's Updated differs from the article's metadata Updated (or Archived, for archive pages) → update the index entry to match the article.
 
-**Internal links** — for every markdown link in wiki/ article files (body text and Sources metadata), excluding Raw field links (validated by Raw references below), excluding See Also section links (handled by the See Also rule below), and excluding index.md/log.md (handled above):
+**Internal links** — check Wikilinks, embeds and legacy internal Markdown links. Resolve vault paths separately from aliases and fragments; report missing headings or blocks rather than guessing. Preserve aliases and fragments when fixing paths. For wiki targets in article bodies, Sources and Keywords (except See Also, handled below):
 - Target does not exist → search wiki/ for a file with the same name elsewhere.
   - Exactly one match → fix the path.
   - Zero or multiple matches → report to the user.
 
-**Raw references** — every link in a Raw field must point to an existing raw/ file:
+**Raw references** — every Raw field link and inline raw citation or embed must point to an existing raw/ file:
 - Target does not exist → search raw/ for a file with the same name elsewhere.
   - Exactly one match → fix the path.
   - Zero or multiple matches → report to the user.
@@ -211,7 +231,7 @@ These rely on your judgment. Report findings without auto-fixing:
 - Malformed Status blocks (Outdated missing its date, or either block missing its explanation; format reference: `references/article-template.md`)
 - Orphan pages with no inbound links from other wiki articles
 - Missing cross-topic references
-- Concepts frequently mentioned but lacking a dedicated page
+- Repeated concepts that merit independent synthesis across sources, not isolated keywords
 - Archive pages whose cited source articles have been substantially updated since archival
 
 ### Post-Lint
@@ -226,8 +246,6 @@ Append to `wiki/log.md`:
 
 ## Conventions
 
-- Standard markdown with relative links throughout.
 - wiki/ supports one level of topic subdirectories only. No deeper nesting.
 - Today's date for log entries, Collected dates, and Archived dates. Updated dates reflect when the article's knowledge content last changed. Published dates come from the source (use `Unknown` when unavailable).
-- Inside wiki/ files, all markdown links use paths relative to the current file. In conversation output, use project-root-relative paths (e.g., `wiki/topic/article.md`).
-- Ingest updates both `wiki/index.md` and `wiki/log.md` (a No material ingest updates only the log). Archive (from Query) updates both. Lint updates `wiki/log.md` (and `wiki/index.md` only when auto-fixing index entries). Plain queries do not write any files.
+- Each Ingest or Compile updates both `wiki/index.md` and `wiki/log.md` (No material updates only the log). Archive (from Query) updates both. Lint updates `wiki/log.md` (and `wiki/index.md` only when auto-fixing index entries). Plain queries do not write any files.

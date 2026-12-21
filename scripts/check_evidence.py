@@ -13,7 +13,7 @@ Report-only; never modifies files. Three sweeps:
    Raw field on a non-archive article, Raw links that do not resolve,
    or Raw links that escape raw/ (evidence must live in immutable raw/).
 3. Inventory — raw files that no article's Raw field references,
-   excluding files whose ingest was logged as "no material".
+   excluding files whose ingest or compilation was logged as "no material".
 
 Coverage boundary (closed candidate set, frozen): candidates are
 - quotes of 15+ characters (double-quoted spans and body blockquotes)
@@ -45,13 +45,16 @@ NUMBER_TOKEN_RE = re.compile(
 SUFFIX_RE = re.compile(r"[KMB%]$")
 DATE_RE = re.compile(r"\d{4}-\d{2}(?:-\d{2})?")
 QUOTE_RES = [re.compile(r'"([^"\n]*)"'), re.compile(r"“([^”\n]*)”")]
-METADATA_RE = re.compile(r"^>\s*(Sources?|Raw|Collected|Published|Updated|Archived):")
+METADATA_RE = re.compile(r"^>\s*(Sources?|Raw|Keywords|Collected|Published|Updated|Archived):")
 STATUS_LINE_RE = re.compile(r"^>\s*\*\*Status:")
 LINK_RE = re.compile(r"\[([^\]]*)\]\(([^)]*)\)")
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 RAW_LINK_RE = re.compile(r"\(([^)]+\.md)[^)]*\)")
+WIKILINK_RE = re.compile(
+    r"!?\[\[([^\]#|\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]"
+)
 NO_MATERIAL_HEADING_RE = re.compile(
-    r"^## \[[^\]]*\]\s*ingest\s*\|\s*no material:\s*(\S+)", re.IGNORECASE
+    r"^## \[[^\]]*\]\s*(?:ingest|compile)\s*\|\s*no material:\s*(.+?)\s*$", re.IGNORECASE
 )
 ARCHIVED_RE = re.compile(r"^>\s*Archived:")
 FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
@@ -167,7 +170,8 @@ def strip_fences(text: str) -> str:
 def strip_noise(text: str) -> str:
     text = INLINE_CODE_RE.sub(" ", text)
     text = LINK_RE.sub(r"\1", text)
-    return text
+    # Keep visible aliases, not dates in source paths or block identifiers.
+    return WIKILINK_RE.sub(lambda m: m[2] or "", text)
 
 
 def keep_number(token: str) -> bool:
@@ -257,13 +261,20 @@ def extract_candidates(text: str) -> list[Candidate]:
     return unique
 
 
-def raw_links_of(article_text: str) -> list[str]:
-    """Raw links come only from the metadata header; identical lines in
-    the body or in code fences are content, not fields."""
+def note_path(match: re.Match) -> str:
+    path = match[1].strip()
+    return path if path.endswith(".md") else path + ".md"
+
+
+def raw_links_of(article_text: str, article: Path, root: Path) -> list[Path]:
+    """Resolve vault links and legacy file-relative links in the header only."""
     links = []
     for line in parse_document(article_text).header:
         if re.match(r"^>\s*Raw:", line.strip()):
-            links.extend(RAW_LINK_RE.findall(line))
+            for match in WIKILINK_RE.finditer(line):
+                links.append(root / note_path(match))
+            for link in RAW_LINK_RE.findall(WIKILINK_RE.sub("", line)):
+                links.append(article.parent / link)
     return links
 
 
@@ -290,7 +301,7 @@ def source_content(path: Path) -> str:
 def check_article(article: Path, root: Path) -> tuple[list[str], list[str]]:
     """Return (fidelity suspects, evidence errors) for one article."""
     text = article.read_text(encoding="utf-8")
-    links = raw_links_of(text)
+    links = raw_links_of(text, article, root)
     if not links:
         if any(ARCHIVED_RE.match(line.strip()) for line in parse_document(text).header):
             return [], []
@@ -299,7 +310,7 @@ def check_article(article: Path, root: Path) -> tuple[list[str], list[str]]:
     raws = []
     errors = []
     for link in links:
-        target = (article.parent / link).resolve()
+        target = link.resolve()
         if not target.is_relative_to(raw_root):
             errors.append(f"Raw link escapes raw/: {link}")
         elif not target.is_file():
@@ -329,16 +340,17 @@ def no_material_paths(log_file: Path) -> set[str]:
     for line in text.splitlines():
         m = NO_MATERIAL_HEADING_RE.match(line)
         if m:
-            paths.add(m.group(1).strip("`,;."))
+            value = m[1].strip("`")
+            wiki = WIKILINK_RE.fullmatch(value)
+            paths.add(note_path(wiki) if wiki else value.rstrip(",;."))
     return paths
 
 
 def referenced_raws(root: Path) -> set[Path]:
     referenced = set()
     for article in iter_articles(root / "wiki"):
-        for link in raw_links_of(article.read_text(encoding="utf-8")):
-            target = (article.parent / link).resolve()
-            referenced.add(target)
+        text = article.read_text(encoding="utf-8")
+        referenced.update(link.resolve() for link in raw_links_of(text, article, root))
     return referenced
 
 
